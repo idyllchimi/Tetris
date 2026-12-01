@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Tetris.Core.Tests/Tetris.Core.Tests.csproj" Id="c9f53022-9d8b-4fea-b938-b5cafc9360cf" />
+  <Project Path="Tetris.Core/Tetris.Core.csproj" Id="c9b4bc15-db89-477e-a9cb-b1c419137e77" />
+  <Project Path="Tetris.UI/Tetris.UI.csproj" Id="7ac49f79-99f4-49e0-9248-7b9f21778e81" />
+</Solution>
