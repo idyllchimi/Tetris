@@ -1,5 +1,5 @@
 ﻿// 定义玩家操作枚举
-public enum PlayerAction { MoveLeft, MoveRight, Rotate, SoftDrop, HardDrop }
+public enum PlayerAction { MoveLeft, MoveRight, Rotate, SoftDrop, HardDrop,tick }
 
 // 定义一个记录条目
 public struct ReplayFrame
@@ -17,14 +17,33 @@ public class GameReplay
     // 保存到文件...
     // 从文件读取...
 }
-public class GameState
+public class ReplayRecorder
 {
-    public int[,] BoardGrid { get; set; } // 当前棋盘的固定砖块
-    public TetrominoType CurrentPieceType { get; set; }
-    public int[,] CurrentPieceShape { get; set; }
-    public int CurrentPieceX { get; set; }
-    public int CurrentPieceY { get; set; }
-    public int Seed { get; set; } // 种子依然要存，为了生成后面的方块
-    public int Score { get; set; }
-    // ...
+    private GameReplay _currentReplay;
+    private GameEngine _engine;
+
+    public ReplayRecorder(GameEngine engine)
+    {
+        _engine = engine;
+        // 初始化你的录像带，存下种子
+      
+    }
+
+    // 每次玩家操作或时钟流逝时调用
+    public void Record(PlayerAction action)
+    {
+        // 我们借用引擎的当前帧数作为时间戳
+        _currentReplay.Actions.Add(new ReplayFrame
+        {
+            FrameNumber = _engine.CurrentFrame, // 假设引擎里有个 CurrentFrame 计数
+            Action = action
+        });
+    }
+
+    // 游戏结束时，保存你的 GameReplay 对象（序列化为JSON等）
+    public void SaveToFile(string path)
+    {
+        // 这里用你的保存逻辑...
+    }
 }
+//上面是录制种子的过程，下面做一个新的类，把种子播放。随时间正常流逝的帧数变化我写在gameengine中，不要重新写。
