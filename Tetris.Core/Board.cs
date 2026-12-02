@@ -20,31 +20,33 @@
     // 检查某个方块在指定坐标是否会碰撞（越界或碰到已固定方块）
     public bool CheckCollision(Piece piece, int targetX, int targetY)
     {
-       //
+        //
         return false;
     }
 
     // 将方块永久固定在棋盘上
     public void LockPiece(Piece piece)
     {
+
+    }
         // 面板自身信息：列数 × 行数，创建时确定
         private readonly int _columns;
         private readonly int _rows;
-
-        // 构造时建立，默认 12 列 16 行
-        public Board(int columns = 12, int rows = 16)
-        {
-            _columns = columns;
-            _rows = rows;
-        }
-
-        // 展示当前表格信息（参数待定）
-        public void DisplayInfo(/* 待定参数 */)
-        {
-            // TODO: 输出面板信息，例如列数、行数、格子内容
-            Console.WriteLine($"面板大小：{_columns} 列 × {_rows} 行");
-        }
+    
+    // 构造时建立，默认 12 列 16 行
+    public Board(int columns = 12, int rows = 16)
+    {
+        _columns = columns;
+        _rows = rows;
     }
+
+    // 展示当前表格信息（参数待定）
+    public void DisplayInfo(/* 待定参数 */)
+    {
+        // TODO: 输出面板信息，例如列数、行数、格子内容
+        Console.WriteLine($"面板大小：{_columns} 列 × {_rows} 行");
+    }
+
 
     // 判断新生成的方块是否直接碰撞
     public bool IsGameOver(Piece newPiece)

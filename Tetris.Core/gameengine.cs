@@ -105,6 +105,7 @@
         // 5. 所有尝试都失败，回退旋转状态
         _currentPiece.Shape = oldShape;
     }
+    public int CurrentFrame { get; set; }
     // 由 UI 层的 Timer 定时调用（例如每 500ms 调用一次），实现自动下落
     public void Tick()
     {
