@@ -1,4 +1,4 @@
-﻿public class GameEngine
+public class GameEngine
 {
     // 核心组件
     private Board _board;
@@ -10,6 +10,9 @@
     public int Score { get; private set; }
     public bool IsGameOver { get; private set; }
 
+    // 本局随机种子，回放时用同一个种子重建方块序列
+    public int Seed { get; }
+
     // 事件通知（UI层订阅这些事件来刷新画面）
     public event Action OnBoardUpdated;      // 棋盘或方块发生变化，需要重绘
     public event Action OnGameOver;          // 游戏结束
@@ -19,6 +22,7 @@
     {
         _board = new Board();
         _pieceFactory = new PieceFactory(seed);
+        Seed = seed;
         Score = 0;
         IsGameOver = false;
     }
@@ -105,12 +109,14 @@
         // 5. 所有尝试都失败，回退旋转状态
         _currentPiece.Shape = oldShape;
     }
+    // 回放帧号：只由 Tick() 自增，UI 不要手动修改
     public int CurrentFrame { get; set; }
     // 由 UI 层的 Timer 定时调用（例如每 500ms 调用一次），实现自动下落
     public void Tick()
     {
         if (IsGameOver) return;
         SoftDrop(); // 自动下落本质上就是一次软降
+        CurrentFrame++; // 每个处理完的逻辑帧自增一次，供回放时间戳使用
     }
 
     private void LockAndSpawnNext()
