@@ -1,0 +1,13 @@
+<Project>
+
+  <!--
+    本仓库使用 SHA-256 对象格式（commit hash 是 64 位），
+    而 SDK 自带的 SourceLink 只接受 40 位 SHA-1，会导致：
+      error : SourceRoot.RevisionId 的值不是有效的提交哈希
+    SourceLink 只服务于发布符号包，课程工程用不到，这里统一关掉。
+  -->
+  <PropertyGroup>
+    <EnableSourceLink>false</EnableSourceLink>
+  </PropertyGroup>
+
+</Project>
