@@ -26,7 +26,15 @@ Tetris.slnx
 │   ├── GameRulesTests.cs
 │   ├── HighScoreStoreTests.cs
 │   └── ReplayTests.cs
-└── Tetris.UI/            # WinForms 界面：统计栏 + 待接入的棋盘绘制/输入
+└── Tetris.UI/            # WinForms 界面：棋盘绘制、键盘输入、暂停、统计栏、回放 UI
+    ├── MainForm.cs        # 窗体编排：输入→引擎、定时器、暂停、高分、回放（保存/读取/倍速）
+    ├── MainForm.Designer.cs
+    ├── BoardRenderer.cs   # 纯绘制：棋盘格子、当前块、幽灵块、暂停/结束覆盖层
+    ├── BoardPanel.cs      # 棋盘控件（只画快照）
+    ├── NextPiecePanel.cs  # 「下一个方块」面板
+    ├── StatsPanel.cs      # 分数/等级/消行/最高分/帧号/状态
+    ├── GameSnapshot.cs    # 游戏状态快照，可脱离界面创建与复制
+    └── Theme.cs           # 配色与圆角绘制
 ```
 
 ## 构建与运行
@@ -44,14 +52,25 @@ dotnet test Tetris.Core.Tests/Tetris.Core.Tests.csproj
 dotnet run --project Tetris.UI/Tetris.UI.csproj
 ```
 
-> UI 目前有统计栏（十六进制分数、等级、行数、最高分），但还没有棋盘绘制和键盘输入，还不能算完整可玩游戏。
+> UI 已完成：12×16 棋盘绘制（含当前方块、幽灵落点、已锁定方块）、键盘输入与长按连发、暂停、统计栏、下一个方块面板，以及回放的保存/读取/暂停/倍速。
 
 ## 操作说明
 
 | 按键 | 功能 |
 |---|---|
+| `←` / `→` | 左移 / 右移（长按连续移动） |
+| `↑` 或 `X` | 顺时针旋转 |
+| `↓` | 软降（长按连降） |
+| `空格` 或 `Enter` | 硬降（直接落底并锁定） |
+| `P` 或 `Esc` | 暂停 / 继续 |
+| `R` | 重新开始（新的一局、新种子） |
+| `O` | 打开回放文件（`.json`） |
+| `S` | 另存当前这一局的回放 |
+| `1` / `2` / `4`（仅回放） | 切换 1× / 2× / 4× 倍速 |
+| `空格` / `P`（仅回放） | 暂停 / 继续播放 |
+| `Esc`（仅回放） | 退出回放，回到自由练习状态 |
 
-> 当前 UI 尚未接入绘制与输入，上表待 UI 完成后填写。回放计划：空格暂停/继续，`1/2/4` 切换倍速。
+> 暂停不推进帧号；回放模式下键盘输入被忽略，只响应暂停、倍速、退出和换文件。
 
 ## 游戏规则
 
@@ -59,7 +78,7 @@ dotnet run --project Tetris.UI/Tetris.UI.csproj
 - 计分：一次消除 `k` 行得 **`100 × k`** 分（单行 100，双行 200，三行 300，四行 400）。
 - 等级：每累计消除 **10 行**升 1 级。
 - 下落速度：1 级每 **500ms** 下落一格，每升 1 级加快 **40ms**，最快 **100ms**。
-- 界面显示：分数（**十六进制**，如 `0xC8`）、等级、已消行数、最高分；下一个方块面板待 UI 接入。
+- 界面显示：分数（**十六进制**，如 `0xC8`）、等级、已消行数、最高分、帧号、当前状态，以及「下一个方块」预览。
 - 游戏结束：新方块无法在出生位置放置时判定结束。
 
 ## 高分持久化
@@ -94,7 +113,7 @@ dotnet test Tetris.Core.Tests/Tetris.Core.Tests.csproj
 
 ## 扩展功能：录制与回放
 
-**状态：Core 已完成，UI 待接入。** 采用“随机种子 + 操作序列”的事件回放，不保存每帧棋盘快照。
+**状态：Core 与 UI 均已完成。** 采用“随机种子 + 操作序列”的事件回放，不保存每帧棋盘快照。
 
 - 录制：`ReplayRecorder` 在每次玩家操作后记录 `(FrameNumber, PlayerAction)`；`Seed` 来自 `GameEngine`。
 - 保存：`GameReplay.TrySaveToFile(path, out error)`，JSON 格式，先写临时文件再替换。
@@ -130,6 +149,13 @@ dotnet test Tetris.Core.Tests/Tetris.Core.Tests.csproj
 5. 暂停：停止回放 Timer 或 `player.IsPaused = true`；倍速：改 `player.Speed` 后同步 `_replayTimer.Interval = player.TickIntervalMs`。
 6. 回放不更新高分记录。
 
+### UI 侧实现要点
+
+- **状态快照**：`GameSnapshot.Capture(engine)` 把棋盘、当前块、预告块、分数、帧号整体复制出来，面板只画快照，不接触引擎；`Clone()` 可再复制一份，暂停和「回放结束」后的冻结画面都靠它。这样游戏状态可以脱离界面创建和复制。
+- **结束判定**：录像最后一帧的操作发生在 `finalFrame` 上，而 `ReplayPlayer.Advance()` 是「先应用本帧操作再 Tick」。UI 在 `finalFrame` 这一帧如果还有待应用操作，会多走一帧再把回放停下来，否则最后一手会丢。
+- **录制过滤**：无效操作（撞墙、旋转失败）不写入录像，硬降必写，保证回放结果与原局一致且文件更小。
+- **保存位置**：游戏结束时自动保存到 `%LOCALAPPDATA%\Tetris\replays\replay-<时间>-seed<种子>.json`；`S` 可另存到任意位置。保存失败只在状态栏提示，不打断游戏。
+
 ### 确定性回放测试
 
 `ReplayTests.RecordedGame_ReplaysToSameFinalState` 已经覆盖：
@@ -142,9 +168,9 @@ dotnet test Tetris.Core.Tests/Tetris.Core.Tests.csproj
 ## 当前进度与交接
 
 - **Core**：`Board`、`GameEngine`、`PieceFactory`、等级/行数、十六进制分数、高分 XML、回放 Core 已完成；`Tetris.Core` 构建通过，20 个测试通过。
-- **UI**：已修复编译错误，并加了统计栏；启动时读取高分 XML，游戏结束时只在更高分时保存，状态栏显示十六进制分数、等级、行数和最高分。但还没有棋盘绘制、键盘输入、暂停、回放 UI。
+- **UI**：已完成棋盘绘制（含幽灵落点）、键盘输入与长按连发、暂停、统计栏、下一个方块面板、游戏结束覆盖层，以及回放 UI（打开/保存/暂停/倍速/退出）。高分仍只在正常游戏结束时、且严格更高才写入。
 - **BoardTests**：测试已覆盖主要核心逻辑，但仍是一个大测试方法，且保留了同名占位 `Board` 类，建议后续拆分和清理。
-- **下一步**：UI 棋盘绘制与输入 → 回放 UI（保存/读取/暂停/倍速）→ 测试拆分。
+- **下一步**：拆分 `BoardTests` → 补 UI 层（`GameSnapshot`/回放接线）测试 → 可选 SRS 踢墙与音效。
 
 ## 开发约定
 
