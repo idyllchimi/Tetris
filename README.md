@@ -1,6 +1,6 @@
 # Tetris（C# 大作业 · .NET 10 · WinForms）
 
-一个基于 C# 与 .NET 10 (LTS) 的俄罗斯方块游戏。游戏逻辑与界面渲染分离，核心逻辑由 xUnit 单元测试覆盖；规划支持高分 XML 持久化，并已实现基于“随机种子 + 操作序列”的录制与回放 Core。
+一个基于 C# 与 .NET 10 (LTS) 的俄罗斯方块游戏。游戏逻辑与界面渲染分离，核心逻辑由 xUnit 单元测试覆盖；支持高分 XML 持久化与异常降级，并已实现基于“随机种子 + 操作序列”的录制与回放 Core。
 
 ## 环境要求
 
@@ -16,13 +16,17 @@ Tetris.slnx
 ├── Tetris.Core/          # 类库：游戏逻辑，零 UI 依赖
 │   ├── Board.cs          # 12×16 棋盘、碰撞检测、消行
 │   ├── Piece.cs          # 七种方块、旋转与 PieceFactory（7-Bag）
-│   ├── gameengine.cs     # 游戏循环、计分、种子与帧号
+│   ├── gameengine.cs     # 游戏循环、计分、等级、行数、种子与帧号
+│   ├── GameRules.cs      # 等级与下落速度规则
+│   ├── HighScoreStore.cs # 高分 XML 读写与异常降级
 │   └── replay.cs         # 回放：录制、JSON 存取、ReplayPlayer
 ├── Tetris.Core.Tests/    # xUnit 单元测试，仅引用 Core
 │   ├── BoardTests.cs
 │   ├── PieceFactoryTests.cs
+│   ├── GameRulesTests.cs
+│   ├── HighScoreStoreTests.cs
 │   └── ReplayTests.cs
-└── Tetris.UI/            # WinForms 界面：只做渲染与输入转发
+└── Tetris.UI/            # WinForms 界面：统计栏 + 待接入的棋盘绘制/输入
 ```
 
 ## 构建与运行
@@ -40,7 +44,7 @@ dotnet test Tetris.Core.Tests/Tetris.Core.Tests.csproj
 dotnet run --project Tetris.UI/Tetris.UI.csproj
 ```
 
-> UI 目前只有可编译的骨架，没有绘制和输入，还不能算完整可玩游戏。
+> UI 目前有统计栏（十六进制分数、等级、行数、最高分），但还没有棋盘绘制和键盘输入，还不能算完整可玩游戏。
 
 ## 操作说明
 
@@ -53,26 +57,30 @@ dotnet run --project Tetris.UI/Tetris.UI.csproj
 
 - 游戏区域：**12 列 × 16 行**。
 - 计分：一次消除 `k` 行得 **`100 × k`** 分（单行 100，双行 200，三行 300，四行 400）。
-- 等级：随已消行数提升而加速下落。
-- 界面显示：分数（**十六进制**）、等级、已消行数、下一个方块。
+- 等级：每累计消除 **10 行**升 1 级。
+- 下落速度：1 级每 **500ms** 下落一格，每升 1 级加快 **40ms**，最快 **100ms**。
+- 界面显示：分数（**十六进制**，如 `0xC8`）、等级、已消行数、最高分；下一个方块面板待 UI 接入。
 - 游戏结束：新方块无法在出生位置放置时判定结束。
 
 ## 高分持久化
 
-> 当前状态：高分 XML 尚未实现；以下为需求约定，存档路径与实现由负责同学补充。
-
-- 历史最高分以 **XML** 格式保存在本地，程序启动时自动读取。
-- 存档路径：
+- 使用 `HighScoreStore` 以 **XML** 保存一条历史最高分，程序启动时自动读取。
+- 存档路径：`%LOCALAPPDATA%\Tetris\highscore.xml`。
+- 只有严格更高的分数才覆盖历史记录；平分不写入。
 - 异常降级行为：
   - 存档**不存在**：视为 0 分，正常启动；
-  - 存档**损坏**：捕获解析异常，回退为 0 分，不闪退；
+  - 存档**损坏**：捕获解析异常，回退为 0 分，界面显示错误信息，不闪退；
   - 文件**被占用**或**目录只读**：本次保存失败但不中断游戏，界面给出提示。
+- XML 根元素为 `<HighScore>`，包含 `Score`、`Lines`、`Level`、`AchievedAt`、`Version`。
+- 回放不会更新高分记录。
 
 ## 单元测试
 
-`Tetris.Core.Tests` 使用 xUnit。当前已通过 11 个测试，主要覆盖：
+`Tetris.Core.Tests` 使用 xUnit。当前已通过 20 个测试，主要覆盖：
 
 - `PieceFactory`：同 seed 序列一致、7-Bag 完整性、形状隔离、出生位置；
+- `Board`/`GameEngine`：碰撞、锁定、消行、移动、计分、等级、行数、十六进制分数、游戏结束、旋转；
+- 高分 XML：往返、缺失、损坏、被占用、只写更高分、保存失败降级；
 - 回放：JSON 往返、损坏/缺失文件降级、录制帧号与种子、暂停不推进帧、倍速间隔；
 - 整局确定性回放：录制 → 保存/读取 → 播放 → 状态与分数一致。
 
@@ -129,14 +137,14 @@ dotnet test Tetris.Core.Tests/Tetris.Core.Tests.csproj
 - 固定 seed + 脚本输入录制一局；
 - 保存/读取回放；
 - 用 `ReplayPlayer` 播放；
-- 比较 `Score`、`CurrentFrame`、棋盘、当前/预告方块状态，确认与原局一致。
+- 比较 `Score`、`ScoreHex`、`Lines`、`Level`、`CurrentFrame`、棋盘、当前/预告方块状态，确认与原局一致。
 
 ## 当前进度与交接
 
-- **Core**：`Board`、`GameEngine`、`PieceFactory`、回放 Core 已完成；`Tetris.Core` 构建通过，11 个测试通过。
-- **UI**：已修复编译错误（移除 `using Tetris.Core;`、`Timer` 使用完整类型名、补 `InputTimer_Tick` 骨架），整个解决方案可以构建；但还没有绘制、键盘输入、暂停、回放 UI。
+- **Core**：`Board`、`GameEngine`、`PieceFactory`、等级/行数、十六进制分数、高分 XML、回放 Core 已完成；`Tetris.Core` 构建通过，20 个测试通过。
+- **UI**：已修复编译错误，并加了统计栏；启动时读取高分 XML，游戏结束时只在更高分时保存，状态栏显示十六进制分数、等级、行数和最高分。但还没有棋盘绘制、键盘输入、暂停、回放 UI。
 - **BoardTests**：测试已覆盖主要核心逻辑，但仍是一个大测试方法，且保留了同名占位 `Board` 类，建议后续拆分和清理。
-- **下一步**：UI 渲染与输入 → 回放 UI（保存/读取/暂停/倍速）→ 等级/行数/十六进制分数/高分 XML → 测试拆分。
+- **下一步**：UI 棋盘绘制与输入 → 回放 UI（保存/读取/暂停/倍速）→ 测试拆分。
 
 ## 开发约定
 

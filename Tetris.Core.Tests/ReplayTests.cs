@@ -200,6 +200,9 @@ namespace Tetris.Core.Tests
             var parts = new List<string>
             {
                 engine.Score.ToString(),
+                engine.ScoreHex,
+                engine.Lines.ToString(),
+                engine.Level.ToString(),
                 engine.CurrentFrame.ToString(),
                 engine.IsGameOver.ToString(),
                 current.Type.ToString(),

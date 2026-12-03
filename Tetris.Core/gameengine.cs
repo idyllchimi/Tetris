@@ -9,7 +9,15 @@ public class GameEngine
 
     // 游戏状态
     public int Score { get; private set; }
+    public int Lines { get; private set; }
+    public int Level { get; private set; } = 1;
     public bool IsGameOver { get; private set; }
+
+    // 界面显示用的十六进制分数（不带 0x 前缀）
+    public string ScoreHex => Score.ToString("X");
+
+    // 当前等级对应的自动下落间隔，UI 可据此设置 Timer.Interval
+    public int FallIntervalMs => GameRules.FallIntervalMsForLevel(Level);
 
     // 本局随机种子，回放时用同一个种子重建方块序列
     public int Seed { get; }
@@ -18,6 +26,8 @@ public class GameEngine
     public event Action? OnBoardUpdated;      // 棋盘或方块发生变化，需要重绘
     public event Action? OnGameOver;          // 游戏结束
     public event Action<int>? OnScoreChanged; // 分数变化
+    public event Action<int>? OnLinesChanged; // 已消行数变化
+    public event Action<int>? OnLevelChanged; // 等级变化
 
     public GameEngine(int seed) // 传入种子，方便回放
     {
@@ -34,16 +44,23 @@ public class GameEngine
         if (_currentPiece != null)
             _pieceFactory = new PieceFactory(Seed);
 
-        bool scoreChanged = Score != 0;
+        bool statsChanged = Score != 0 || Lines != 0 || Level != 1;
         _board.Reset();
         Score = 0;
+        Lines = 0;
+        Level = 1;
         CurrentFrame = 0;
         IsGameOver = false;
         _currentPiece = _pieceFactory.GetNextPiece();
         _nextPiece = _pieceFactory.GetNextPiece();
 
-        if (scoreChanged)
+        if (statsChanged)
+        {
             OnScoreChanged?.Invoke(Score);
+            OnLinesChanged?.Invoke(Lines);
+            OnLevelChanged?.Invoke(Level);
+        }
+
         if (_board.IsGameOver(_currentPiece))
         {
             TriggerGameOver();
@@ -182,7 +199,16 @@ public class GameEngine
 
         // 课程规定每消一行得 100 分，事件传给订阅者的是累计分数。
         Score += 100 * lines;
+        Lines += lines;
+
+        int newLevel = GameRules.LevelForLines(Lines);
+        bool levelChanged = newLevel != Level;
+        Level = newLevel;
+
         OnScoreChanged?.Invoke(Score);
+        OnLinesChanged?.Invoke(Lines);
+        if (levelChanged)
+            OnLevelChanged?.Invoke(Level);
     }
 
     private void TriggerGameOver()
