@@ -1,61 +1,53 @@
 using System;
-using System.Drawing;
 using System.Windows.Forms;
-using Tetris.Core; // ÒıÈëÄãµÄºËĞÄ²ãÃüÃû¿Õ¼ä
 
 namespace Tetris.UI
 {
     public partial class MainForm : Form
     {
-        private GameEngine _engine;
-        private Timer _gameTimer; // ¿ØÖÆÏÂÂäºÍÖØ»æ
-        private Timer _inputTimer; // ¿ØÖÆ³¤°´ÒÆ¶¯
-
-        // ¼ÇÂ¼°´¼ü×´Ì¬
-        private bool _isLeftPressed;
-        private bool _isRightPressed;
-        private bool _isDownPressed;
+        private GameEngine _engine = null!;
+        private System.Windows.Forms.Timer _gameTimer = null!;
+        private System.Windows.Forms.Timer _inputTimer = null!;
 
         public MainForm()
         {
             InitializeComponent();
-            this.DoubleBuffered = true; // ¿ªÆôË«»º³å£¬½â¾ö»­ÃæÉÁË¸ÎÊÌâ£¨ÖØµã£¡£©
-            this.KeyPreview = true;     // È·±£´°ÌåÓÅÏÈ½ÓÊÕ¼üÅÌÊÂ¼ş
+            DoubleBuffered = true; // å¼€å¯åŒç¼“å†²ï¼Œå‡å°‘é‡ç»˜é—ªçƒ
+            KeyPreview = true;     // ç¡®ä¿çª—ä½“ä¼˜å…ˆæ¥æ”¶é”®ç›˜äº‹ä»¶
 
             InitGame();
         }
 
         private void InitGame()
         {
-            // ³õÊ¼»¯ÒıÇæ£¨ÕâÀïÔİÊ±ÓÃËæ»úÖÖ×Ó£¬ºóĞø¿ÉÒÔ¸Ä³É´ÓReplay¶ÁÈ¡£©
+            // æš‚æ—¶ä½¿ç”¨éšæœºç§å­ï¼›æ¥å…¥å›æ”¾åå¯ç”±è¯»å…¥çš„ replay.Seed åˆ›å»º
             _engine = new GameEngine(new Random().Next());
 
-            // °ó¶¨ÊÂ¼ş
-            _engine.OnBoardUpdated += () => this.Invalidate(); // ´¥·¢ÖØ»æ
-            _engine.OnGameOver += () => {
+            _engine.OnBoardUpdated += () => Invalidate();
+            _engine.OnGameOver += () =>
+            {
                 _gameTimer.Stop();
                 _inputTimer.Stop();
                 MessageBox.Show("Game Over!");
             };
 
-            // ÓÎÏ·Ö÷¶¨Ê±Æ÷ (¿ØÖÆ×Ô¶¯ÏÂÂä£¬ÀıÈç 500ms ½µÒ»¸ñ)
-            _gameTimer = new Timer { Interval = 500 };
-            _gameTimer.Tick += (s, e) => _engine.Tick();
+            // æ¸¸æˆä¸»å®šæ—¶å™¨ï¼šæ§åˆ¶è‡ªåŠ¨ä¸‹è½ï¼›ä¸€æ¬¡ Tick è®°ä¸€ä¸ªé€»è¾‘å¸§
+            _gameTimer = new System.Windows.Forms.Timer { Interval = 500 };
+            _gameTimer.Tick += (_, _) => _engine.Tick();
             _gameTimer.Start();
 
-            // ÊäÈë¼ì²â¶¨Ê±Æ÷ (³¤°´Á¬ĞøÒÆ¶¯£¬ÀıÈç 80ms ÒÆÒ»¸ñ)
-            _inputTimer = new Timer { Interval = 80 };
+            // è¾“å…¥æ£€æµ‹å®šæ—¶å™¨ï¼šåç»­ç”¨äºé•¿æŒ‰è¿ç»­ç§»åŠ¨
+            _inputTimer = new System.Windows.Forms.Timer { Interval = 80 };
             _inputTimer.Tick += InputTimer_Tick;
             _inputTimer.Start();
 
             _engine.StartGame();
         }
+
+        private void InputTimer_Tick(object? sender, EventArgs e)
+        {
+            // TODO: ç»´æŠ¤æŒ‰é”®çŠ¶æ€å¹¶è°ƒç”¨ engine.MoveLeft()/MoveRight()/SoftDrop()ï¼Œ
+            // åŒæ—¶æŠŠæ“ä½œåŒæ­¥ç»™ ReplayRecorderã€‚å½“å‰åªä¿ç•™éª¨æ¶ï¼Œç¡®ä¿ UI å·¥ç¨‹èƒ½ç¼–è¯‘ã€‚
+        }
     }
 }
-//²¶»ñ¼üÅÌÊäÈë£¬·µ»ØºËĞÄ²ã£¬ÈÃËûÃÇ´«»ØĞÂµÄÊäÈë£¬Íê³Évac
-
-//×ö³¤°´Âß¼­£¨±ÜÃâÓÃ»§Ò»Ö±°´Ö±½Ó°´µ½µ×£¬½çÃæ³öÏÖË²ÒÆ£©
-
-//×ö»æÖÆ½çÃæ£¬Õâ·½ÃæÎÒÃ»Ê²Ã´¾­Ñé²»¸ÒÖ±½Óai£¬Ö»¸øÄãÃÇ×ö²¹³ä£¬ÒÑ¾­¹Ì¶¨µÄ·½¿é´Óboard»ñÈ¡£¬ÕıÔÚÒÆ¶¯µÄ·½¿éÔÚpieceÖĞ£¬Ã¿¸ö×©¿éÓĞµ¥¶ÀÃ¶¾Ù£¬×öÇø·ÖµÄ»°¿ÉÒÔÓÃÃ¶¾Ù¶¨ÒåÑÕÉ«
-
-//»¹Òª×öÏÂÒ»¸ö·½¿éµÄÔ¤¸æºÍ·ÖÊıÃæ°å£¬ÊäÈëÈ«²¿ÔÚgame engine ÖĞ£¬ÉÏÃæµÄ´úÂëÊÇÎÒ¶Ô¹ıºËĞÄ²ã¼ÆÊ±Æ÷ºóÄãÃÇ¿ÉÄÜÒªÓÃµÄÉùÃ÷£¬¾õµÃÒªÌí¼ÓµÄ¿ÉÒÔ¸æËßÎÒÖ®ºóÖ±½ÓÍùÉÏĞ´

@@ -117,11 +117,119 @@ namespace Tetris.Core.Tests
             Assert.False(player.IsFinished);
         }
 
-        // TODO（整局确定性回放）：等 Board 的 CheckCollision/LockPiece/ClearFullLines
-        // 实现后，补一条端到端测试：
-        //   1. 脚本化输入并录制一局；
-        //   2. 保存回放并重新读取；
-        //   3. 用 ReplayPlayer 播完；
-        //   4. 比较 Score、FinalFrame、棋盘哈希和下一个方块类型，确认与原局一致。
+        [Fact]
+        public void RecordedGame_ReplaysToSameFinalState()
+        {
+            const int seed = 20261203;
+            const int maxFrames = 400;
+
+            var engine = new GameEngine(seed);
+            engine.StartGame();
+            var recorder = new ReplayRecorder(engine);
+
+            // 固定脚本：不依赖真实时间，只按帧号输入，保证每次运行一致。
+            for (int frame = 0; frame < maxFrames && !engine.IsGameOver; frame++)
+            {
+                switch (frame % 13)
+                {
+                    case 0:
+                        engine.MoveLeft();
+                        recorder.Record(PlayerAction.MoveLeft);
+                        break;
+                    case 1:
+                        engine.MoveRight();
+                        recorder.Record(PlayerAction.MoveRight);
+                        break;
+                    case 2:
+                        engine.RotatePiece();
+                        recorder.Record(PlayerAction.Rotate);
+                        break;
+                    case 5:
+                        engine.SoftDrop();
+                        recorder.Record(PlayerAction.SoftDrop);
+                        break;
+                    case 8:
+                        engine.HardDrop();
+                        recorder.Record(PlayerAction.HardDrop);
+                        break;
+                }
+
+                engine.Tick();
+            }
+
+            string originalState = Snapshot(engine);
+            int originalScore = engine.Score;
+            int originalFrame = engine.CurrentFrame;
+            Assert.NotEmpty(recorder.CurrentReplay.Actions);
+
+            string path = Path.Combine(Path.GetTempPath(), $"tetris-determinism-{Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.True(recorder.TrySaveToFile(path, out var saveError), saveError);
+
+                GameReplay? replay = GameReplay.TryLoadFromFile(path, out var loadError);
+                Assert.NotNull(replay);
+                Assert.Null(loadError);
+                Assert.Equal(originalScore, replay!.FinalScore);
+                Assert.Equal(originalFrame, replay.FinalFrame);
+
+                var player = new ReplayPlayer(replay);
+                int safety = 0;
+                while (!player.IsFinished &&
+                       player.CurrentFrame < originalFrame &&
+                       safety++ < 100_000)
+                {
+                    player.Advance();
+                }
+
+                Assert.True(player.IsFinished || player.CurrentFrame == originalFrame);
+                Assert.Equal(originalState, Snapshot(player.Engine));
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
+        private static string Snapshot(GameEngine engine)
+        {
+            var current = engine.GetCurrentPiece();
+            var next = engine.GetNextPiece();
+            var grid = engine.GetBoard().GetGrid();
+
+            var parts = new List<string>
+            {
+                engine.Score.ToString(),
+                engine.CurrentFrame.ToString(),
+                engine.IsGameOver.ToString(),
+                current.Type.ToString(),
+                current.X.ToString(),
+                current.Y.ToString(),
+                ShapeToString(current.Shape),
+                next.Type.ToString(),
+                ShapeToString(next.Shape),
+                GridToString(grid)
+            };
+
+            return string.Join("|", parts);
+        }
+
+        private static string ShapeToString(int[,] shape)
+        {
+            var cells = new List<string>();
+            for (int row = 0; row < shape.GetLength(0); row++)
+                for (int column = 0; column < shape.GetLength(1); column++)
+                    cells.Add(shape[row, column].ToString());
+            return string.Join(",", cells);
+        }
+
+        private static string GridToString(TetrominoType?[,] grid)
+        {
+            var cells = new List<string>();
+            for (int row = 0; row < grid.GetLength(0); row++)
+                for (int column = 0; column < grid.GetLength(1); column++)
+                    cells.Add(grid[row, column]?.ToString() ?? ".");
+            return string.Join(",", cells);
+        }
     }
 }

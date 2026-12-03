@@ -27,20 +27,20 @@ Tetris.slnx
 
 ## 构建与运行
 
-当前 Core 与测试可独立构建：
+当前构建与测试：
 
 ```bash
-dotnet build Tetris.Core/Tetris.Core.csproj
+dotnet build Tetris.slnx
 dotnet test Tetris.Core.Tests/Tetris.Core.Tests.csproj
 ```
 
-UI 接入完成后运行：
+启动 WinForms 应用：
 
 ```bash
-dotnet run --project Tetris.UI
+dotnet run --project Tetris.UI/Tetris.UI.csproj
 ```
 
-> 目前 `dotnet build Tetris.slnx` 仍会失败在 UI（`MainForm.cs` 的 namespace 与 `Timer` 歧义），详见“当前进度与交接”。
+> UI 目前只有可编译的骨架，没有绘制和输入，还不能算完整可玩游戏。
 
 ## 操作说明
 
@@ -70,12 +70,13 @@ dotnet run --project Tetris.UI
 
 ## 单元测试
 
-`Tetris.Core.Tests` 使用 xUnit。当前已通过 10 个测试，主要覆盖：
+`Tetris.Core.Tests` 使用 xUnit。当前已通过 11 个测试，主要覆盖：
 
 - `PieceFactory`：同 seed 序列一致、7-Bag 完整性、形状隔离、出生位置；
-- 回放：JSON 往返、损坏/缺失文件降级、录制帧号与种子、暂停不推进帧、倍速间隔。
+- 回放：JSON 往返、损坏/缺失文件降级、录制帧号与种子、暂停不推进帧、倍速间隔；
+- 整局确定性回放：录制 → 保存/读取 → 播放 → 状态与分数一致。
 
-`BoardTests` 目前只有占位测试；碰撞、旋转、消行、计分测试待 `Board` 实现后补充。
+`BoardTests` 目前用一个较大的集成测试覆盖碰撞、锁定、消行、移动、计分、游戏结束和旋转；建议后续拆成更细的独立测试，并清理文件底部的同名占位 `Board` 类。
 
 运行：
 
@@ -121,25 +122,21 @@ dotnet test Tetris.Core.Tests/Tetris.Core.Tests.csproj
 5. 暂停：停止回放 Timer 或 `player.IsPaused = true`；倍速：改 `player.Speed` 后同步 `_replayTimer.Interval = player.TickIntervalMs`。
 6. 回放不更新高分记录。
 
-### 待补测试
+### 确定性回放测试
 
-`Board.CheckCollision`、`LockPiece`、`ClearFullLines` 实现后，补一条“整局确定性回放”测试：
+`ReplayTests.RecordedGame_ReplaysToSameFinalState` 已经覆盖：
 
-- 脚本化输入并录制一局；
+- 固定 seed + 脚本输入录制一局；
 - 保存/读取回放；
-- 用 `ReplayPlayer` 播完；
-- 比较 `Score`、`FinalFrame`、棋盘哈希与下一个方块类型，确认与原局一致。
-
-这正是当前 `ReplayTests` 末尾 TODO 的内容。
+- 用 `ReplayPlayer` 播放；
+- 比较 `Score`、`CurrentFrame`、棋盘、当前/预告方块状态，确认与原局一致。
 
 ## 当前进度与交接
 
-- **Core**：`PieceFactory` 与回放 Core 已完成，`Tetris.Core` 构建通过，10 个测试通过。
-- **UI**：尚未接入回放与绘制；`dotnet build Tetris.slnx` 仍失败：
-  - `MainForm.cs:4` 的 `using Tetris.Core;` 需要删除（Core 目前是全局 namespace），或等 Core 统一加 namespace 后再保留；
-  - `MainForm.cs:11-12` 的 `Timer` 需要写成 `System.Windows.Forms.Timer` 以消除歧义。
-- **Board**：`CheckCollision`、`LockPiece`、`ClearFullLines` 仍是空实现，游戏本身与“整局回放确定性”测试都依赖它。
-- **交接顺序**：Board/Engine → UI 渲染与输入 → 回放 UI（保存/读取/暂停/倍速）→ 确定性回放测试 → 高分 XML。
+- **Core**：`Board`、`GameEngine`、`PieceFactory`、回放 Core 已完成；`Tetris.Core` 构建通过，11 个测试通过。
+- **UI**：已修复编译错误（移除 `using Tetris.Core;`、`Timer` 使用完整类型名、补 `InputTimer_Tick` 骨架），整个解决方案可以构建；但还没有绘制、键盘输入、暂停、回放 UI。
+- **BoardTests**：测试已覆盖主要核心逻辑，但仍是一个大测试方法，且保留了同名占位 `Board` 类，建议后续拆分和清理。
+- **下一步**：UI 渲染与输入 → 回放 UI（保存/读取/暂停/倍速）→ 等级/行数/十六进制分数/高分 XML → 测试拆分。
 
 ## 开发约定
 
