@@ -13,7 +13,7 @@ public abstract class Piece
 
     // 形状矩阵 (1代表有砖块，0代表空)
     // internal set：GameEngine 与 Piece 在同一程序集，旋转失败回滚时需要恢复形状
-    public int[,] Shape { get; internal set; }
+    public int[,] Shape { get; internal set; } = new int[0, 0];
 
     // 虚方法：旋转。默认实现顺时针旋转矩阵
     public virtual void Rotate()
