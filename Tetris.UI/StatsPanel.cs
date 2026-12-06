@@ -86,8 +86,9 @@ namespace Tetris.UI
                 g.DrawPath(border, path);
             }
 
-            int pad = Math.Max(10, Width / 18);
-            int titleHeight = Math.Max(18, (int)(Height * 0.13f));
+            // 为六行统计留出更多垂直空间，避免字体高度超过行区域。
+            int pad = Math.Max(8, Width / 20);
+            int titleHeight = Math.Max(16, (int)(Height * 0.12f));
             int available = Height - pad * 2 - titleHeight;
             if (available < Labels.Length * 12)
                 return;
@@ -95,12 +96,12 @@ namespace Tetris.UI
             int rowHeight = available / Labels.Length;
 
             using (var titleFont = new Font("Segoe UI Semibold",
-                       Math.Clamp(titleHeight * 0.62f, 9f, 15f), FontStyle.Bold))
+                       Math.Clamp(titleHeight * 0.58f, 8.5f, 13f), FontStyle.Bold))
             {
                 TextRenderer.DrawText(g, "TETRIS", titleFont,
                     new Rectangle(pad, pad - 2, Width - pad * 2, titleHeight),
                     Theme.Accent,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
 
             string[] values =
@@ -114,9 +115,9 @@ namespace Tetris.UI
             };
 
             using var labelFont = new Font("Microsoft YaHei UI",
-                Math.Clamp(rowHeight * 0.36f, 7.5f, 12f), FontStyle.Regular);
+                Math.Clamp(rowHeight * 0.32f, 7f, 10.5f), FontStyle.Regular);
             using var valueFont = new Font("Segoe UI Semibold",
-                Math.Clamp(rowHeight * 0.48f, 9f, 16f), FontStyle.Bold);
+                Math.Clamp(rowHeight * 0.40f, 8.5f, 14f), FontStyle.Bold);
 
             int y = pad + titleHeight;
             for (int i = 0; i < Labels.Length; i++)
@@ -125,11 +126,11 @@ namespace Tetris.UI
 
                 TextRenderer.DrawText(g, Labels[i], labelFont, rowRect,
                     Theme.TextMuted,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
                 TextRenderer.DrawText(g, values[i], valueFont, rowRect,
                     i == 5 ? Theme.Accent : Theme.TextPrimary,
-                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
                 y += rowHeight;
             }

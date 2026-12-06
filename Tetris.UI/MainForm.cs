@@ -20,6 +20,9 @@ namespace Tetris.UI
 
         private const int SideMinWidth = 236;
         private const int SideMaxWidth = 360;
+        private const int MinReplayLimit = 10;
+        private const int MaxReplayLimit = 50;
+        private const int DefaultReplayLimit = 20;
 
         private readonly HighScoreStore _highScoreStore = new();
         private HighScoreData _highScore = new();
@@ -39,6 +42,8 @@ namespace Tetris.UI
         private bool _isPlaying;
         private bool _isPaused;
         private bool _isReplayMode;
+        private bool _autoReplaySaveAttempted;
+        private int _replayLimit = DefaultReplayLimit;
         private int _replayStopFrame;
         private bool _replayHasPendingAtStop;
 
@@ -63,6 +68,7 @@ namespace Tetris.UI
         private Button _btnSpeed1 = null!;
         private Button _btnSpeed2 = null!;
         private Button _btnSpeed4 = null!;
+        private Button _btnReplayLimit = null!;
 
         public MainForm()
         {
@@ -93,6 +99,7 @@ namespace Tetris.UI
             _btnSpeed1 = CreateButton("1×");
             _btnSpeed2 = CreateButton("2×");
             _btnSpeed4 = CreateButton("4×");
+            _btnReplayLimit = CreateButton($"上限{_replayLimit}");
 
             _btnNewGame.Click += (_, _) => StartNewGame();
             _btnPause.Click += (_, _) => TogglePause();
@@ -102,6 +109,7 @@ namespace Tetris.UI
             _btnSpeed1.Click += (_, _) => SetReplaySpeed(1.0);
             _btnSpeed2.Click += (_, _) => SetReplaySpeed(2.0);
             _btnSpeed4.Click += (_, _) => SetReplaySpeed(4.0);
+            _btnReplayLimit.Click += (_, _) => ConfigureReplayLimit();
 
             _statusLabel = new ToolStripStatusLabel
             {
@@ -130,6 +138,7 @@ namespace Tetris.UI
             Controls.Add(_btnSpeed1);
             Controls.Add(_btnSpeed2);
             Controls.Add(_btnSpeed4);
+            Controls.Add(_btnReplayLimit);
             Controls.Add(_statusStrip);
         }
 
@@ -204,11 +213,12 @@ namespace Tetris.UI
             y += 2;
             int speedGap = 6;
             int speedHeight = Math.Clamp(buttonHeight - 10, 24, 34);
-            int speedWidth = Math.Max(28, (sideWidth - speedGap * 2) / 3);
+            int speedWidth = Math.Max(28, (sideWidth - speedGap * 3) / 4);
 
             _btnSpeed1.SetBounds(sideX, y, speedWidth, speedHeight);
             _btnSpeed2.SetBounds(sideX + speedWidth + speedGap, y, speedWidth, speedHeight);
             _btnSpeed4.SetBounds(sideX + (speedWidth + speedGap) * 2, y, speedWidth, speedHeight);
+            _btnReplayLimit.SetBounds(sideX + (speedWidth + speedGap) * 3, y, speedWidth, speedHeight);
 
             void PlaceButton(Button button, int x, int width, ref int top, int height)
             {
@@ -310,6 +320,7 @@ namespace Tetris.UI
 
             _engine = engine;
             _recorder = new ReplayRecorder(engine);
+            _autoReplaySaveAttempted = false;
             _boardRevision = 0;
 
             engine.StartGame();
@@ -759,17 +770,23 @@ namespace Tetris.UI
 
         private void AutoSaveReplay()
         {
-            if (_recorder is null || _recorder.CurrentReplay.Actions.Count == 0)
+            // 每局只进行一次自动保存尝试；手动另存仍可单独执行。
+            if (_autoReplaySaveAttempted)
+                return;
+
+            _autoReplaySaveAttempted = true;
+            if (_recorder is null)
                 return;
 
             string path = Path.Combine(
                 EnsureReplayFolder(),
-                $"replay-{DateTime.Now:yyyyMMdd-HHmmss}-seed{_recorder.CurrentReplay.Seed}.json");
+                $"replay-{DateTime.Now:yyyyMMdd-HHmmss-fff}-seed{_recorder.CurrentReplay.Seed}.json");
 
             if (_recorder.TrySaveToFile(path, out string? error))
             {
                 _lastReplayPath = path;
-                SetNotice($"回放已保存：{path}", error: false);
+                EnforceReplayLimit();
+                SetNotice("回放已保存", error: false);
             }
             else
             {
@@ -798,11 +815,105 @@ namespace Tetris.UI
             if (_recorder.TrySaveToFile(dialog.FileName, out string? error))
             {
                 _lastReplayPath = dialog.FileName;
-                SetNotice($"回放已保存：{dialog.FileName}", error: false);
+                EnforceReplayLimit();
+                SetNotice("回放已保存", error: false);
             }
             else
             {
                 SetNotice(error ?? "回放保存失败。", error: true);
+            }
+        }
+
+        private void ConfigureReplayLimit()
+        {
+            using var dialog = new Form
+            {
+                Text = "设置回放上限",
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MinimizeBox = false,
+                MaximizeBox = false,
+                ShowInTaskbar = false,
+                ClientSize = new Size(250, 132),
+                BackColor = Theme.PanelBack,
+                ForeColor = Theme.TextPrimary
+            };
+
+            var label = new Label
+            {
+                AutoSize = true,
+                Text = $"最多保存回放数量（{MinReplayLimit}～{MaxReplayLimit}）：",
+                Location = new Point(16, 14),
+                ForeColor = Theme.TextPrimary
+            };
+
+            var input = new NumericUpDown
+            {
+                Minimum = MinReplayLimit,
+                Maximum = MaxReplayLimit,
+                Value = _replayLimit,
+                DecimalPlaces = 0,
+                Increment = 1,
+                Location = new Point(16, 42),
+                Width = 92,
+                TextAlign = HorizontalAlignment.Center
+            };
+
+            var okButton = CreateButton("确定");
+            okButton.DialogResult = DialogResult.OK;
+            okButton.SetBounds(82, 88, 72, 28);
+
+            var cancelButton = CreateButton("取消");
+            cancelButton.DialogResult = DialogResult.Cancel;
+            cancelButton.SetBounds(162, 88, 72, 28);
+
+            dialog.Controls.Add(label);
+            dialog.Controls.Add(input);
+            dialog.Controls.Add(okButton);
+            dialog.Controls.Add(cancelButton);
+            dialog.AcceptButton = okButton;
+            dialog.CancelButton = cancelButton;
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            _replayLimit = Math.Clamp((int)input.Value, MinReplayLimit, MaxReplayLimit);
+            _btnReplayLimit.Text = $"上限{_replayLimit}";
+            EnforceReplayLimit();
+            SetNotice($"回放上限已设为 {_replayLimit} 条", error: false);
+        }
+
+        private void EnforceReplayLimit()
+        {
+            try
+            {
+                if (!Directory.Exists(ReplayFolder))
+                    return;
+
+                var replayFiles = Directory.EnumerateFiles(
+                        ReplayFolder,
+                        "replay-*.json",
+                        SearchOption.TopDirectoryOnly)
+                    .Select(path => new FileInfo(path))
+                    .OrderByDescending(file => file.LastWriteTimeUtc)
+                    .ThenByDescending(file => file.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                foreach (FileInfo file in replayFiles.Skip(_replayLimit))
+                {
+                    try
+                    {
+                        file.Delete();
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // 单个旧回放无法删除时继续处理其余文件，不影响本次保存成功。
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // 回放数量清理失败不影响刚刚完成的回放保存。
             }
         }
 
@@ -866,6 +977,7 @@ namespace Tetris.UI
             _btnSpeed1.Enabled = _isReplayMode;
             _btnSpeed2.Enabled = _isReplayMode;
             _btnSpeed4.Enabled = _isReplayMode;
+            _btnReplayLimit.Enabled = true;
 
             double speed = _player?.Speed ?? 1.0;
             SetSpeedButtonActive(_btnSpeed1, _isReplayMode && Math.Abs(speed - 1.0) < 0.01);
