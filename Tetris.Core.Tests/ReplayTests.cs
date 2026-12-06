@@ -89,6 +89,35 @@ namespace Tetris.Core.Tests
         }
 
         [Fact]
+        public void Recorder_WithNoPlayerActions_SavesFinalFrame()
+        {
+            var engine = new GameEngine(123);
+            engine.StartGame();
+            var recorder = new ReplayRecorder(engine);
+
+            engine.Tick();
+            int finalFrame = engine.CurrentFrame;
+
+            string path = Path.Combine(Path.GetTempPath(), $"tetris-empty-replay-{Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.True(recorder.TrySaveToFile(path, out var saveError), saveError);
+
+                GameReplay? loaded = GameReplay.TryLoadFromFile(path, out var loadError);
+
+                Assert.NotNull(loaded);
+                Assert.Null(loadError);
+                Assert.Empty(loaded!.Actions);
+                Assert.Equal(finalFrame, loaded.FinalFrame);
+                Assert.Equal(engine.Score, loaded.FinalScore);
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
+        [Fact]
         public void Player_AppliesActionsAndPauseStopsFrame()
         {
             var replay = new GameReplay
