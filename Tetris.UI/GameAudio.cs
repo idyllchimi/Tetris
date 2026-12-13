@@ -36,11 +36,21 @@ internal sealed class GameAudio : IDisposable
         player.Play();
     }
 
-    public void Start(GameEngine engine)
+    public bool Muted
+    {
+        get => _music.IsMuted;
+        set => _music.IsMuted = _lock.IsMuted = _clear.IsMuted = value;
+    }
+
+    public void Start(params GameEngine[] engines)
     {
         _lock.Stop();
         _clear.Stop();
-        engine.OnPieceLocked += PlayEffects;
+        foreach (var engine in engines)
+        {
+            engine.OnPieceLocked += PlayEffects;
+            engine.OnBoardCleared += () => Restart(_clear);
+        }
         _playing = true;
         Restart(_music);
     }

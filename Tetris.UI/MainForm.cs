@@ -74,15 +74,22 @@ namespace Tetris.UI
         public MainForm()
         {
             InitializeComponent();
-            Disposed += (_, _) => _audio.Dispose();
+            Disposed += (_, _) =>
+            {
+                _gameTimer.Dispose();
+                _repeatTimer.Dispose();
+                _replayTimer.Dispose();
+                _audio.Dispose();
+            };
             DoubleBuffered = true;
             KeyPreview = true;
 
             BuildUi();
+            BuildNavigation();
             LayoutUi();
             WireTimers();
             LoadHighScore();
-            StartNewGame();
+            ShowHome();
         }
 
         // ---------------------------------------------------------------- 界面搭建
@@ -103,7 +110,7 @@ namespace Tetris.UI
             _btnSpeed4 = CreateButton("4×");
             _btnReplayLimit = CreateButton($"上限{_replayLimit}");
 
-            _btnNewGame.Click += (_, _) => StartNewGame();
+            _btnNewGame.Click += (_, _) => RestartMatch();
             _btnPause.Click += (_, _) => TogglePause();
             _btnOpenReplay.Click += (_, _) => OpenReplayDialog();
             _btnSaveReplay.Click += (_, _) => SaveReplayDialog();
@@ -155,7 +162,7 @@ namespace Tetris.UI
                 TabStop = false,
                 Cursor = Cursors.Hand,
                 UseVisualStyleBackColor = false,
-                Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular)
+                Font = new Font("Microsoft YaHei UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel)
             };
 
             button.FlatAppearance.BorderColor = Theme.PanelBorder;
@@ -179,12 +186,15 @@ namespace Tetris.UI
 
         private void LayoutUi()
         {
-            if (_boardPanel is null || _statsPanel is null || _nextPanel is null)
+            if (_btnMute is null || ClientSize.Width < 100)
                 return;
 
             int margin = Math.Max(10, ClientSize.Width / 60);
             int statusHeight = _statusStrip is null ? 0 : _statusStrip.Height;
-            int contentHeight = ClientSize.Height - statusHeight - margin * 2;
+            int top = margin + 44;
+            LayoutNavigation(margin, top, statusHeight);
+            if (_screen != ScreenMode.Solo) return;
+            int contentHeight = ClientSize.Height - statusHeight - margin - top;
             if (contentHeight < 120)
                 contentHeight = Math.Max(60, ClientSize.Height - statusHeight - margin);
 
@@ -193,18 +203,20 @@ namespace Tetris.UI
             if (boardWidth < 200)
                 boardWidth = Math.Max(120, ClientSize.Width - sideWidth - margin * 2);
 
-            _boardPanel.SetBounds(margin, margin, boardWidth, contentHeight);
+            _boardPanel.SetBounds(margin, top, boardWidth, contentHeight);
 
             int sideX = margin + boardWidth + margin;
-            int statsHeight = Math.Min(236, Math.Max(168, (int)(contentHeight * 0.4f)));
-            int nextHeight = Math.Min(170, Math.Max(96, (int)(contentHeight * 0.26f)));
+            int gap = contentHeight < 560 ? 5 : 8;
+            int buttonHeight = Math.Clamp(contentHeight / 18, 26, 44);
+            int speedHeight = Math.Clamp(buttonHeight - 10, 24, 34);
+            int free = contentHeight - (buttonHeight + gap) * 5 - speedHeight - 10;
+            int statsHeight = Math.Clamp((int)(free * .59f), 142, 236);
+            int nextHeight = Math.Clamp(free - statsHeight, 72, 170);
 
-            _statsPanel.SetBounds(sideX, margin, sideWidth, statsHeight);
-            _nextPanel.SetBounds(sideX, margin + statsHeight + 10, sideWidth, nextHeight);
+            _statsPanel.SetBounds(sideX, top, sideWidth, statsHeight);
+            _nextPanel.SetBounds(sideX, top + statsHeight + 10, sideWidth, nextHeight);
 
-            int y = margin + statsHeight + nextHeight + 20;
-            int gap = 8;
-            int buttonHeight = Math.Clamp(contentHeight / 18, 30, 44);
+            int y = top + statsHeight + nextHeight + 20;
 
             PlaceButton(_btnNewGame, sideX, sideWidth, ref y, buttonHeight);
             PlaceButton(_btnPause, sideX, sideWidth, ref y, buttonHeight);
@@ -214,13 +226,13 @@ namespace Tetris.UI
 
             y += 2;
             int speedGap = 6;
-            int speedHeight = Math.Clamp(buttonHeight - 10, 24, 34);
-            int speedWidth = Math.Max(28, (sideWidth - speedGap * 3) / 4);
+            int speedWidth = Math.Max(28, (sideWidth - speedGap * 3 - 76) / 3);
 
             _btnSpeed1.SetBounds(sideX, y, speedWidth, speedHeight);
             _btnSpeed2.SetBounds(sideX + speedWidth + speedGap, y, speedWidth, speedHeight);
             _btnSpeed4.SetBounds(sideX + (speedWidth + speedGap) * 2, y, speedWidth, speedHeight);
-            _btnReplayLimit.SetBounds(sideX + (speedWidth + speedGap) * 3, y, speedWidth, speedHeight);
+            int limitOffset = (speedWidth + speedGap) * 3;
+            _btnReplayLimit.SetBounds(sideX + limitOffset, y, sideWidth - limitOffset, speedHeight);
 
             void PlaceButton(Button button, int x, int width, ref int top, int height)
             {
@@ -298,7 +310,7 @@ namespace Tetris.UI
 
         private void StartNewGame()
         {
-            StopAllTimers();
+            ChangeScreen(ScreenMode.Solo);
             _player = null;
             _isReplayMode = false;
             _isPaused = false;
@@ -310,6 +322,7 @@ namespace Tetris.UI
             var engine = new GameEngine(seed);
 
             engine.OnBoardUpdated += OnEngineBoardUpdated;
+            engine.OnBoardCleared += _boardPanel.Celebrate;
             engine.OnGameOver += OnEngineGameOver;
             engine.OnScoreChanged += _ => SyncChrome();
             engine.OnLinesChanged += _ => SyncChrome();
@@ -380,7 +393,8 @@ namespace Tetris.UI
             if ((keyData & (Keys.Control | Keys.Alt)) != 0 || key == Keys.None)
                 return base.ProcessCmdKey(ref msg, keyData);
 
-            if (HandleGameKey(key))
+            bool repeated = (msg.LParam.ToInt64() & (1L << 30)) != 0;
+            if (HandleNavigation(key, repeated) || HandleGameKey(key))
                 return true;
 
             return base.ProcessCmdKey(ref msg, keyData);
@@ -391,23 +405,13 @@ namespace Tetris.UI
             if (_isReplayMode)
                 return HandleReplayKey(key);
 
-            if (_engine is not null && _engine.IsGameOver)
-                return HandleGameOverKey(key);
-
             switch (key)
             {
-                case Keys.R:
-                    StartNewGame();
-                    return true;
                 case Keys.O:
                     OpenReplayDialog();
                     return true;
                 case Keys.S:
                     SaveReplayDialog();
-                    return true;
-                case Keys.P:
-                case Keys.Escape:
-                    TogglePause();
                     return true;
             }
 
@@ -438,30 +442,11 @@ namespace Tetris.UI
             return false;
         }
 
-        private bool HandleGameOverKey(Keys key)
-        {
-            switch (key)
-            {
-                case Keys.R:
-                    StartNewGame();
-                    return true;
-                case Keys.O:
-                    OpenReplayDialog();
-                    return true;
-                case Keys.S:
-                    SaveReplayDialog();
-                    return true;
-            }
-
-            return false;
-        }
-
         private bool HandleReplayKey(Keys key)
         {
             switch (key)
             {
                 case Keys.Space:
-                case Keys.P:
                     TogglePause();
                     return true;
                 case Keys.D1:
@@ -476,14 +461,8 @@ namespace Tetris.UI
                 case Keys.NumPad4:
                     SetReplaySpeed(4.0);
                     return true;
-                case Keys.Escape:
-                    StopReplay(finished: false);
-                    return true;
                 case Keys.O:
                     OpenReplayDialog();
-                    return true;
-                case Keys.R:
-                    StartNewGame();
                     return true;
             }
 
@@ -493,6 +472,7 @@ namespace Tetris.UI
         protected override void OnKeyUp(KeyEventArgs e)
         {
             base.OnKeyUp(e);
+            _duel.Release(e.KeyCode);
 
             if (!_heldKeys.Remove(e.KeyCode))
                 return;
@@ -508,6 +488,8 @@ namespace Tetris.UI
         protected override void OnDeactivate(EventArgs e)
         {
             base.OnDeactivate(e);
+            _duel.ReleaseKeys();
+            _code.Reset();
 
             // 切出窗口后松开按键收不到 KeyUp，这里统一清空，避免回来时一直移动。
             _heldKeys.Clear();
@@ -559,6 +541,9 @@ namespace Tetris.UI
                 case PlayerAction.HardDrop:
                     _engine.HardDrop();
                     break;
+                case PlayerAction.ClearBoard:
+                    _engine.ClearBoard();
+                    break;
             }
 
             // 无效操作（撞墙、旋转失败）不写入录像，回放结果仍然一致；
@@ -571,6 +556,15 @@ namespace Tetris.UI
 
         private void TogglePause()
         {
+            _code.Reset();
+            if (_screen == ScreenMode.Duel)
+            {
+                if (_duel.IsFinished) return;
+                _duel.TogglePause();
+                _audio.SetPaused(_duel.IsPaused);
+                _btnPause.Text = _duel.IsPaused ? "继续 (P)" : "暂停 (P)";
+                return;
+            }
             if (_isReplayMode)
             {
                 ToggleReplayPause();
@@ -686,6 +680,11 @@ namespace Tetris.UI
             GameReplay? replay = GameReplay.TryLoadFromFile(path, out string? error);
             if (replay is null)
             {
+                if (_screen == ScreenMode.Home)
+                {
+                    MessageBox.Show(this, error ?? "回放读取失败。", "打开回放", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
                 SetNotice(error ?? "回放读取失败。", error: true);
                 return;
             }
@@ -695,7 +694,7 @@ namespace Tetris.UI
 
         private void EnterReplayMode(GameReplay replay, string path)
         {
-            StopAllTimers();
+            ChangeScreen(ScreenMode.Solo);
 
             _isPlaying = false;
             _isPaused = false;
@@ -703,6 +702,7 @@ namespace Tetris.UI
             _lastHorizontalKey = Keys.None;
 
             var player = new ReplayPlayer(replay) { Speed = 1.0 };
+            player.Engine.OnBoardCleared += _boardPanel.Celebrate;
             _player = player;
             _isReplayMode = true;
             _replayStopFrame = Math.Max(1, replay.FinalFrame);
