@@ -25,6 +25,7 @@ public class GameEngine
     // 界面订阅这些事件，按需刷新棋盘、分数或处理游戏结束。
     public event Action? OnBoardUpdated;      // 棋盘或方块发生变化，需要重绘
     public event Action? OnGameOver;          // 游戏结束
+    public event Action<int>? OnPieceLocked; // 每次落定一次，参数为本次消行数
     public event Action<int>? OnScoreChanged; // 分数变化
     public event Action<int>? OnLinesChanged; // 已消行数变化
     public event Action<int>? OnLevelChanged; // 等级变化
@@ -186,6 +187,7 @@ public class GameEngine
         _nextPiece = _pieceFactory.GetNextPiece();
 
         UpdateScore(linesCleared);
+        OnPieceLocked?.Invoke(linesCleared);
         // 根据消行后的网格检查新活动块的出生位置，避免已移除的格子导致误判。
         if (_board.IsGameOver(_currentPiece))
             TriggerGameOver();

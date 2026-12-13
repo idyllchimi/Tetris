@@ -23,6 +23,26 @@ namespace Tetris.Core.Tests
         }
 
         [Fact]
+        public void PieceLocked_OnlyFiresOnLanding()
+        {
+            var engine = new GameEngine(42);
+            var locks = new List<int>();
+            engine.OnPieceLocked += locks.Add;
+            engine.StartGame();
+            engine.MoveLeft();
+            engine.RotatePiece();
+            engine.SoftDrop();
+            Assert.Empty(locks);
+
+            for (int frame = 0; frame <= global::Board.Height && locks.Count == 0; frame++)
+                engine.Tick();
+            Assert.Equal(new[] { 0 }, locks);
+
+            engine.HardDrop();
+            Assert.Equal(new[] { 0, 0 }, locks);
+        }
+
+        [Fact]
         public void Engine_TracksLinesScoreHexAndResetsOnStartGame()
         {
             // 选一个首块为 O 的种子，便于用一次硬降清掉底部两行。
@@ -44,6 +64,8 @@ namespace Tetris.Core.Tests
             }
 
             var linesEvents = new List<int>();
+            var locks = new List<int>();
+            engine.OnPieceLocked += locks.Add;
             var levelEvents = new List<int>();
             engine.OnLinesChanged += linesEvents.Add;
             engine.OnLevelChanged += levelEvents.Add;
@@ -66,6 +88,7 @@ namespace Tetris.Core.Tests
             Assert.Equal("0", engine.ScoreHex);
             Assert.Equal(500, engine.FallIntervalMs);
             Assert.Equal(new[] { 2, 0 }, linesEvents);
+            Assert.Equal(new[] { 2 }, locks);
             Assert.Equal(new[] { 1 }, levelEvents);
         }
     }
