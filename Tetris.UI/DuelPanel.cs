@@ -175,7 +175,7 @@ internal sealed class DuelPanel : Control
             if (_result != null)
                 name += _result == "平局" ? " · 平局" : snapshot.IsGameOver ? " · 落败" : " · 获胜";
             TextRenderer.DrawText(g, name, title, new Point(x, 6), accent);
-            TextRenderer.DrawText(g, $"得分 {snapshot.Score}    消行 {snapshot.Lines}    等级 {snapshot.Level}",
+            TextRenderer.DrawText(g, $"得分 {ScoreDisplay.Format(snapshot.Score)}    消行 {snapshot.Lines}    等级 {snapshot.Level}",
                 small, new Point(x, 40), Theme.TextPrimary);
             BoardRenderer.DrawNextPiece(g, new Rectangle(board.Right - 85, 2, 80, 64), snapshot);
             TextRenderer.DrawText(g, keys, small, new Rectangle(board.Left, board.Bottom, board.Width, 34),

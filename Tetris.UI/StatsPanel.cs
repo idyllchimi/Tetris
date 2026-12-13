@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace Tetris.UI
 {
-    // 统计面板：分数（十六进制）、等级、已消行数、最高分、帧号和当前状态。
+    // 统计面板：分数、等级、已消行数、最高分、帧号和当前状态。
     internal sealed class StatsPanel : Control
     {
         private static readonly string[] Labels = { "分数", "等级", "消行", "最高分", "帧号", "状态" };
@@ -106,10 +106,10 @@ namespace Tetris.UI
 
             string[] values =
             {
-                "0x" + (_snapshot?.ScoreHex ?? "0"),
+                ScoreDisplay.Format(_snapshot?.Score ?? 0),
                 (_snapshot?.Level ?? 1).ToString(),
                 (_snapshot?.Lines ?? 0).ToString(),
-                "0x" + Math.Max(0, _highScore).ToString("X"),
+                ScoreDisplay.Format(_highScore),
                 (_snapshot?.CurrentFrame ?? 0).ToString(),
                 string.IsNullOrEmpty(_modeText) ? "就绪" : _modeText
             };

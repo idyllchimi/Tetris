@@ -69,7 +69,6 @@ namespace Tetris.UI
         private Button _btnSpeed1 = null!;
         private Button _btnSpeed2 = null!;
         private Button _btnSpeed4 = null!;
-        private Button _btnReplayLimit = null!;
 
         public MainForm()
         {
@@ -108,7 +107,6 @@ namespace Tetris.UI
             _btnSpeed1 = CreateButton("1×");
             _btnSpeed2 = CreateButton("2×");
             _btnSpeed4 = CreateButton("4×");
-            _btnReplayLimit = CreateButton($"上限{_replayLimit}");
 
             _btnNewGame.Click += (_, _) => RestartMatch();
             _btnPause.Click += (_, _) => TogglePause();
@@ -118,7 +116,6 @@ namespace Tetris.UI
             _btnSpeed1.Click += (_, _) => SetReplaySpeed(1.0);
             _btnSpeed2.Click += (_, _) => SetReplaySpeed(2.0);
             _btnSpeed4.Click += (_, _) => SetReplaySpeed(4.0);
-            _btnReplayLimit.Click += (_, _) => ConfigureReplayLimit();
 
             _statusLabel = new ToolStripStatusLabel
             {
@@ -147,7 +144,6 @@ namespace Tetris.UI
             Controls.Add(_btnSpeed1);
             Controls.Add(_btnSpeed2);
             Controls.Add(_btnSpeed4);
-            Controls.Add(_btnReplayLimit);
             Controls.Add(_statusStrip);
         }
 
@@ -186,7 +182,7 @@ namespace Tetris.UI
 
         private void LayoutUi()
         {
-            if (_btnMute is null || ClientSize.Width < 100)
+            if (_btnSettings is null || ClientSize.Width < 100)
                 return;
 
             int margin = Math.Max(10, ClientSize.Width / 60);
@@ -226,13 +222,11 @@ namespace Tetris.UI
 
             y += 2;
             int speedGap = 6;
-            int speedWidth = Math.Max(28, (sideWidth - speedGap * 3 - 76) / 3);
+            int speedWidth = Math.Max(28, (sideWidth - speedGap * 2) / 3);
 
             _btnSpeed1.SetBounds(sideX, y, speedWidth, speedHeight);
             _btnSpeed2.SetBounds(sideX + speedWidth + speedGap, y, speedWidth, speedHeight);
             _btnSpeed4.SetBounds(sideX + (speedWidth + speedGap) * 2, y, speedWidth, speedHeight);
-            int limitOffset = (speedWidth + speedGap) * 3;
-            _btnReplayLimit.SetBounds(sideX + limitOffset, y, sideWidth - limitOffset, speedHeight);
 
             void PlaceButton(Button button, int x, int width, ref int top, int height)
             {
@@ -630,7 +624,7 @@ namespace Tetris.UI
             if (updated)
             {
                 _highScore = _highScoreStore.Load().Data;
-                SetNotice($"新的最高分 0x{_highScore.Score:X} · 已写入高分存档", error: false);
+                SetNotice($"新的最高分 {ScoreDisplay.Format(_highScore.Score)} · 已写入高分存档", error: false);
             }
         }
 
@@ -832,65 +826,6 @@ namespace Tetris.UI
             }
         }
 
-        private void ConfigureReplayLimit()
-        {
-            using var dialog = new Form
-            {
-                Text = "设置回放上限",
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MinimizeBox = false,
-                MaximizeBox = false,
-                ShowInTaskbar = false,
-                ClientSize = new Size(250, 132),
-                BackColor = Theme.PanelBack,
-                ForeColor = Theme.TextPrimary
-            };
-
-            var label = new Label
-            {
-                AutoSize = true,
-                Text = $"最多保存回放数量（{MinReplayLimit}～{MaxReplayLimit}）：",
-                Location = new Point(16, 14),
-                ForeColor = Theme.TextPrimary
-            };
-
-            var input = new NumericUpDown
-            {
-                Minimum = MinReplayLimit,
-                Maximum = MaxReplayLimit,
-                Value = _replayLimit,
-                DecimalPlaces = 0,
-                Increment = 1,
-                Location = new Point(16, 42),
-                Width = 92,
-                TextAlign = HorizontalAlignment.Center
-            };
-
-            var okButton = CreateButton("确定");
-            okButton.DialogResult = DialogResult.OK;
-            okButton.SetBounds(82, 88, 72, 28);
-
-            var cancelButton = CreateButton("取消");
-            cancelButton.DialogResult = DialogResult.Cancel;
-            cancelButton.SetBounds(162, 88, 72, 28);
-
-            dialog.Controls.Add(label);
-            dialog.Controls.Add(input);
-            dialog.Controls.Add(okButton);
-            dialog.Controls.Add(cancelButton);
-            dialog.AcceptButton = okButton;
-            dialog.CancelButton = cancelButton;
-
-            if (dialog.ShowDialog(this) != DialogResult.OK)
-                return;
-
-            _replayLimit = Math.Clamp((int)input.Value, MinReplayLimit, MaxReplayLimit);
-            _btnReplayLimit.Text = $"上限{_replayLimit}";
-            EnforceReplayLimit();
-            SetNotice($"回放上限已设为 {_replayLimit} 条", error: false);
-        }
-
         private void EnforceReplayLimit()
         {
             try
@@ -985,7 +920,6 @@ namespace Tetris.UI
             _btnSpeed1.Enabled = _isReplayMode;
             _btnSpeed2.Enabled = _isReplayMode;
             _btnSpeed4.Enabled = _isReplayMode;
-            _btnReplayLimit.Enabled = true;
 
             double speed = _player?.Speed ?? 1.0;
             SetSpeedButtonActive(_btnSpeed1, _isReplayMode && Math.Abs(speed - 1.0) < 0.01);
