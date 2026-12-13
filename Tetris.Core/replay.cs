@@ -22,7 +22,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 // 玩家操作：时间由帧号表示，不再单独记录 tick
-public enum PlayerAction { MoveLeft, MoveRight, Rotate, SoftDrop, HardDrop }
+public enum PlayerAction { MoveLeft, MoveRight, Rotate, SoftDrop, HardDrop, ClearBoard }
 
 // 定义一个记录条目
 public struct ReplayFrame
@@ -309,6 +309,9 @@ public sealed class ReplayPlayer
                 break;
             case PlayerAction.HardDrop:
                 Engine.HardDrop();
+                break;
+            case PlayerAction.ClearBoard:
+                Engine.ClearBoard();
                 break;
         }
     }

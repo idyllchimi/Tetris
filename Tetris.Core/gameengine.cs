@@ -26,6 +26,7 @@ public class GameEngine
     public event Action? OnBoardUpdated;      // 棋盘或方块发生变化，需要重绘
     public event Action? OnGameOver;          // 游戏结束
     public event Action<int>? OnPieceLocked; // 每次落定一次，参数为本次消行数
+    public event Action? OnBoardCleared;
     public event Action<int>? OnScoreChanged; // 分数变化
     public event Action<int>? OnLinesChanged; // 已消行数变化
     public event Action<int>? OnLevelChanged; // 等级变化
@@ -195,12 +196,23 @@ public class GameEngine
         OnBoardUpdated?.Invoke();
     }
 
+    // 清屏保留活动块、预告块和消行进度，连续使用时防止分数溢出。
+    public void ClearBoard()
+    {
+        if (IsGameOver || _currentPiece == null) return;
+        _board.Reset();
+        Score = (int)Math.Min(int.MaxValue, Score * 10L);
+        OnScoreChanged?.Invoke(Score);
+        OnBoardCleared?.Invoke();
+        OnBoardUpdated?.Invoke();
+    }
+
     private void UpdateScore(int lines)
     {
         if (lines <= 0) return;
 
         // 课程规定每消一行得 100 分，事件传给订阅者的是累计分数。
-        Score += 100 * lines;
+        Score = (int)Math.Min(int.MaxValue, Score + 100L * lines);
         Lines += lines;
 
         int newLevel = GameRules.LevelForLines(Lines);

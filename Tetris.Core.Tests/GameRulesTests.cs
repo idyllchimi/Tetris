@@ -23,6 +23,31 @@ namespace Tetris.Core.Tests
         }
 
         [Fact]
+        public void ClearBoard_MultipliesScoreWithoutConsumingPiecesOrChangingLines()
+        {
+            var engine = new GameEngine(42);
+            engine.StartGame();
+            var grid = engine.GetBoard().GetGrid();
+            for (int x = 0; x < global::Board.Width; x++)
+                grid[global::Board.Height - 1, x] = TetrominoType.I;
+            engine.HardDrop();
+            Assert.Equal(100, engine.Score);
+            var current = engine.GetCurrentPiece();
+            var next = engine.GetNextPiece();
+            int events = 0;
+            engine.OnBoardCleared += () => events++;
+            engine.ClearBoard();
+            Assert.Equal(1, events);
+            Assert.Equal(1000, engine.Score);
+            Assert.Equal(1, engine.Lines);
+            Assert.Same(current, engine.GetCurrentPiece());
+            Assert.Same(next, engine.GetNextPiece());
+            Assert.All(grid.Cast<TetrominoType?>(), cell => Assert.Null(cell));
+            for (int i = 0; i < 8; i++) engine.ClearBoard();
+            Assert.Equal(int.MaxValue, engine.Score);
+        }
+
+        [Fact]
         public void PieceLocked_OnlyFiresOnLanding()
         {
             var engine = new GameEngine(42);

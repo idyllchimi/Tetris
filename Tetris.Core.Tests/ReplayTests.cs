@@ -3,6 +3,26 @@ namespace Tetris.Core.Tests
     public class ReplayTests
     {
         [Fact]
+        public void Replay_AppliesClearBoardInRecordedFrame()
+        {
+            var replay = new GameReplay
+            {
+                Seed = 99,
+                Actions =
+                [
+                    new() { FrameNumber = 0, Action = PlayerAction.HardDrop },
+                    new() { FrameNumber = 1, Action = PlayerAction.ClearBoard }
+                ]
+            };
+            var player = new ReplayPlayer(replay);
+            var cells = player.Engine.GetBoard().GetGrid().Cast<TetrominoType?>();
+            player.Advance();
+            Assert.Contains(cells, cell => cell.HasValue);
+            player.Advance();
+            Assert.All(cells, cell => Assert.Null(cell));
+        }
+
+        [Fact]
         public void ReplayJson_RoundTrips()
         {
             var replay = new GameReplay
