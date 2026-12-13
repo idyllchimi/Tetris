@@ -9,17 +9,17 @@ public partial class MainForm
     private readonly DuelPanel _duel = new();
     private readonly DirectionCode _code = new();
     private Button _btnHome = null!;
-    private Button _btnMute = null!;
+    private Button _btnSettings = null!;
     private Control[] _soloControls = [];
 
     private void BuildNavigation()
     {
         _soloControls = [_boardPanel, _statsPanel, _nextPanel, _btnOpenReplay, _btnSaveReplay,
-            _btnStopReplay, _btnSpeed1, _btnSpeed2, _btnSpeed4, _btnReplayLimit];
+            _btnStopReplay, _btnSpeed1, _btnSpeed2, _btnSpeed4];
         _btnHome = CreateButton("‹  返回首页");
-        _btnMute = CreateButton("静音 (M)");
+        _btnSettings = CreateButton("设置 (F2)");
         _btnHome.Click += (_, _) => ShowHome();
-        _btnMute.Click += (_, _) => ToggleMute();
+        _btnSettings.Click += (_, _) => ShowSettings();
         _home.Chosen += choice =>
         {
             switch (choice)
@@ -36,14 +36,15 @@ public partial class MainForm
             _btnPause.Enabled = false;
             _statusLabel.Text = $"{result}    ·    R 再战一局    ·    H 返回首页";
         };
-        Controls.AddRange([_home, _duel, _btnHome, _btnMute]);
+        Controls.AddRange([_home, _duel, _btnHome, _btnSettings]);
+        _btnSettings.BringToFront();
     }
 
     private void LayoutNavigation(int margin, int top, int statusHeight)
     {
         _home.Bounds = ClientRectangle;
         _btnHome.SetBounds(margin, margin, 112, 34);
-        _btnMute.SetBounds(ClientSize.Width - margin - 120, margin, 120, 34);
+        _btnSettings.SetBounds(ClientSize.Width - margin - 120, margin, 120, 34);
         if (_screen != ScreenMode.Duel) return;
         _btnNewGame.SetBounds(ClientSize.Width / 2 - 126, margin, 122, 34);
         _btnPause.SetBounds(ClientSize.Width / 2 + 4, margin, 122, 34);
@@ -69,11 +70,13 @@ public partial class MainForm
         }
         _screen = next;
         SuspendLayout();
+        _btnSettings.Parent = next == ScreenMode.Home ? _home : this;
+        _btnSettings.BringToFront();
         foreach (var control in _soloControls) control.Visible = next == ScreenMode.Solo;
         _home.Visible = next == ScreenMode.Home;
         _duel.Visible = next == ScreenMode.Duel;
         _btnNewGame.Visible = _btnPause.Visible = _btnHome.Visible =
-            _btnMute.Visible = _statusStrip.Visible = next != ScreenMode.Home;
+            _statusStrip.Visible = next != ScreenMode.Home;
         ResumeLayout();
         LayoutUi();
         ActiveControl = next == ScreenMode.Home ? _home : null;
@@ -97,15 +100,13 @@ public partial class MainForm
         else StartNewGame();
     }
 
-    private void ToggleMute()
-    {
-        _audio.Muted = !_audio.Muted;
-        _btnMute.Text = _audio.Muted ? "取消静音 (M)" : "静音 (M)";
-        SetSpeedButtonActive(_btnMute, _audio.Muted);
-    }
-
     private bool HandleNavigation(Keys key, bool repeated)
     {
+        if (key == Keys.F2)
+        {
+            if (!repeated) ShowSettings();
+            return true;
+        }
         if (_screen == ScreenMode.Home)
         {
             if (key == Keys.Tab) return false;
@@ -116,7 +117,7 @@ public partial class MainForm
         {
             if (repeated) return true;
             if (key == Keys.H) ShowHome();
-            else if (key == Keys.M) ToggleMute();
+            else if (key == Keys.M) _audio.Muted = !_audio.Muted;
             else if (key == Keys.R) RestartMatch();
             else if (_isReplayMode && key == Keys.Escape) StopReplay(finished: false);
             else TogglePause();
