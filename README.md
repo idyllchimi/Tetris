@@ -4,6 +4,8 @@
 
 ## 功能概览
 
+- **声音**：方块落定时播放短促的敲击声，消行时叠加一次上行提示音。对局和回放期间循环播放原创电子乐，暂停后继续可从原处接着听。
+
 - **核心玩法**：12 列 × 16 行棋盘，7-Bag 方块生成，碰撞检测、旋转（简化踢墙）、左右移动、软降、硬降、锁定、连续消行、换块和游戏结束判定。
 - **计分与等级**：一次消除 `k` 行得 `100 × k` 分；每累计消除 10 行升 1 级，下落间隔从 500ms 起，每级加快 40ms，最快 100ms。
 - **界面**：棋盘、当前方块、幽灵落点、下一个方块、十六进制分数、等级、已消行数、最高分和状态栏；支持暂停、游戏结束覆盖层和窗口缩放。
@@ -36,7 +38,9 @@ Tetris.slnx
 │   ├── GameRulesTests.cs
 │   ├── HighScoreStoreTests.cs
 │   └── ReplayTests.cs
-└── Tetris.UI/                  # WinForms 界面：只做绘制、输入和流程编排
+└── Tetris.UI/                  # WinForms 界面、输入、声音和流程编排
+    ├── Audio/                  # 原创合成的 WAV 音频，随构建和发布复制
+    ├── GameAudio.cs            # 控制配乐和两种音效
     ├── MainForm.cs             # 窗体编排：输入→引擎、定时器、暂停、高分、回放
     ├── MainForm.Designer.cs
     ├── BoardRenderer.cs        # 棋盘/方块/幽灵块/覆盖层绘制
@@ -57,7 +61,7 @@ dotnet test Tetris.Core.Tests/Tetris.Core.Tests.csproj
 dotnet run --project Tetris.UI/Tetris.UI.csproj
 ```
 
-当前状态：整个解决方案 **0 错误、0 警告**；核心测试共 **21 项通过**。
+当前状态：整个解决方案 **0 错误、0 警告**；核心测试共 **22 项通过**。
 
 ## 发布（dotnet publish）
 
@@ -166,7 +170,7 @@ dotnet publish Tetris.UI/Tetris.UI.csproj -c Release -r win-x64 --self-contained
 
 ## 单元测试
 
-`Tetris.Core.Tests` 使用 xUnit，当前 **21 项测试通过**，覆盖：
+`Tetris.Core.Tests` 使用 xUnit，当前 **22 项测试通过**，覆盖：
 
 - `PieceFactory`：同 seed 序列一致、7-Bag 完整性、形状隔离、出生位置；
 - `Board`/`GameEngine`：碰撞、锁定、消行、移动、计分、等级、行数、十六进制分数、游戏结束、旋转；
@@ -182,7 +186,7 @@ dotnet publish Tetris.UI/Tetris.UI.csproj -c Release -r win-x64 --self-contained
 - `BoardTests` 的测试粒度较粗，且保留了占位类，后续可拆分清理。
 - UI 以手工验收为主，尚未加入窗口缩放、长按和回放 UI 的自动化测试。
 - 未实现网络对战；如需扩展，需要额外处理断线、重连和状态同步。
-- 可选改进：音效、主题切换、更多计分规则/方块配置。
+- 可选改进：主题切换、更多计分规则/方块配置。
 
 ## 开发约定
 

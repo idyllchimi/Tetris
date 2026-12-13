@@ -25,6 +25,7 @@ namespace Tetris.UI
         private const int DefaultReplayLimit = 20;
 
         private readonly HighScoreStore _highScoreStore = new();
+        private readonly GameAudio _audio = new();
         private HighScoreData _highScore = new();
         private string? _highScoreError;
 
@@ -73,6 +74,7 @@ namespace Tetris.UI
         public MainForm()
         {
             InitializeComponent();
+            Disposed += (_, _) => _audio.Dispose();
             DoubleBuffered = true;
             KeyPreview = true;
 
@@ -327,6 +329,7 @@ namespace Tetris.UI
 
             if (!engine.IsGameOver)
             {
+                _audio.Start(engine);
                 _gameTimer.Interval = engine.FallIntervalMs;
                 _gameTimer.Start();
                 _repeatTimer.Start();
@@ -345,6 +348,7 @@ namespace Tetris.UI
 
         private void OnEngineGameOver()
         {
+            _audio.StopMusic();
             _isPlaying = false;
             _gameTimer.Stop();
             _repeatTimer.Stop();
@@ -577,6 +581,7 @@ namespace Tetris.UI
                 return;
 
             _isPaused = !_isPaused;
+            _audio.SetPaused(_isPaused);
             _heldKeys.Clear();
             _lastHorizontalKey = Keys.None;
 
@@ -704,6 +709,7 @@ namespace Tetris.UI
             _replayHasPendingAtStop = replay.Actions.Any(frame => frame.FrameNumber == _replayStopFrame);
             _lastReplayPath = path;
 
+            _audio.Start(player.Engine);
             _replayTimer.Interval = player.TickIntervalMs;
             _replayTimer.Start();
 
@@ -721,6 +727,7 @@ namespace Tetris.UI
                 return;
 
             _player.IsPaused = !_player.IsPaused;
+            _audio.SetPaused(_player.IsPaused);
 
             if (_player.IsPaused)
                 _replayTimer.Stop();
@@ -751,6 +758,7 @@ namespace Tetris.UI
 
         private void StopReplay(bool finished)
         {
+            _audio.StopMusic();
             _replayTimer.Stop();
             _player = null;
             _isReplayMode = false;
